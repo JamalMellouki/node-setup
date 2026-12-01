@@ -35,9 +35,12 @@ PUBLIC_URL="${PUBLIC_URL%/}"
 MAIN_URL="${MAIN_URL%/}"
 
 if [[ "${NODE_SETUP_STAGE:-}" == "2" ]]; then
-  source "$WORKDIR/install.env"
-  NODE_KEY="$NODE_KEY_VALUE"
-  rm -f "$WORKDIR/install.env"
+  if [[ -f "$WORKDIR/install.env" ]]; then
+    source "$WORKDIR/install.env"
+    NODE_KEY="$NODE_KEY_VALUE"
+    rm -f "$WORKDIR/install.env"
+  fi
+  [[ -n "$NODE_KEY" ]] || die "node key missing — pass NODE_KEY or rerun the installer"
 else
   if [[ -z "$NODE_KEY" ]]; then
     read -rp "Node key: " NODE_KEY </dev/tty || die "cannot read node key"
