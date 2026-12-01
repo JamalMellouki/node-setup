@@ -1,6 +1,12 @@
 <!-- Made By MELLOUKI JAMAL -->
 # Changelog — node-setup
 
+## [0.1.3] - 2026-12-01
+
+### Changed
+- العامل يسحب الأوامر من الطابور المركزي ويعيد النتائج (v0.1.2) أُصلِح للنشر (hash/headers).
+- إصدار 0.1.3 متزامن مع `node-controller` 0.1.3.
+
 ## [0.1.2] - 2026-12-01
 
 ### Changed
