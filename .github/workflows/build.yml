@@ -22,24 +22,9 @@ jobs:
         run: cargo build --release
       - name: Checksum
         run: sha256sum target/release/node-agent > node-agent.sha256
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: node-agent
-          path: |
-            target/release/node-agent
-            node-agent.sha256
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-      - name: Create release
+      - name: Release binary on tag
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "${GITHUB_REF_NAME}" dist/node-agent/node-agent dist/node-agent/node-agent.sha256 --generate-notes
+        run: gh release create "${GITHUB_REF_NAME}" target/release/node-agent node-agent.sha256 --generate-notes
 # Made By MELLOUKI JAMAL
