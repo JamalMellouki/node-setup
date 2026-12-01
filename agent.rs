@@ -83,12 +83,67 @@ async fn register_loop(cfg: Arc<Config>) {
             if let Ok(out) = Command::new("curl").args(&args).output().await {
                 if out.status.success() {
                     let _ = tokio::fs::remove_file(&tmp).await;
-                    break;
+                    command_loop(cfg).await;
+                    return;
                 }
             }
             let _ = tokio::fs::remove_file(&tmp).await;
         }
         tokio::time::sleep(std::time::Duration::from_secs(15)).await;
+    }
+}
+
+async fn command_loop(cfg: Arc<Config>) {
+    loop {
+        let target = format!(
+            "{}/node/agent/poll/{}",
+            cfg.main_url.trim_end_matches('/'),
+            cfg.name
+        );
+        let args: Vec<String> = vec![
+            "-sS".into(), "--max-time".into(), "15".into(), target,
+            "-H".into(), format!("X-Node-Hash: {}", cfg.token_hash),
+        ];
+        if let Ok(out) = Command::new("curl").args(&args).output().await {
+            if let Ok(value) = serde_json::from_slice::<serde_json::Value>(&out.stdout) {
+                if let (Some(id), Some(cmd)) = (
+                    value.get("id").and_then(|v| v.as_i64()),
+                    value.get("cmd").and_then(|v| v.as_str()),
+                ) {
+                    let result = Command::new("sh").arg("-c").arg(cmd).output().await;
+                    let (code, output) = match result {
+                        Ok(o) => (
+                            o.status.code().unwrap_or(-1),
+                            format!(
+                                "exit={}\nstdout={}\nstderr={}",
+                                o.status.code().unwrap_or(-1),
+                                String::from_utf8_lossy(&o.stdout),
+                                String::from_utf8_lossy(&o.stderr)
+                            ),
+                        ),
+                        Err(e) => (-1, format!("exec error: {}", e)),
+                    };
+                    let body = serde_json::json!({"id":id,"code":code,"output":output}).to_string();
+                    let tmp = format!("/tmp/node-agent-result-{}", std::process::id());
+                    let _ = tokio::fs::write(&tmp, &body).await;
+                    let result_target = format!(
+                        "{}/node/agent/result/{}",
+                        cfg.main_url.trim_end_matches('/'),
+                        cfg.name
+                    );
+                    let result_args: Vec<String> = vec![
+                        "-sS".into(), "--max-time".into(), "15".into(), "-X".into(), "POST".into(),
+                        result_target,
+                        "-H".into(), format!("X-Node-Hash: {}", cfg.token_hash),
+                        "-H".into(), "Content-Type: application/json".into(),
+                        "--data-binary".into(), format!("@{}", tmp),
+                    ];
+                    let _ = Command::new("curl").args(&result_args).output().await;
+                    let _ = tokio::fs::remove_file(&tmp).await;
+                }
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
     }
 }
 
